@@ -1,0 +1,65 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# Flutter/Dart/Pub
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+
+# Android
+**/android/app/libs/**
+**/android/app/src/main/assets/
+**/android/app/src/main/jniLibs/
+**/android/app/src/main/obj/
+**/android/app/src/main/rs/
+**/android/app/src/main/res/raw/
+**/android/captures/
+**/android/gradlew
+**/android/gradlew.bat
+**/android/local.properties
+**/android/.gradle/
+**/android/generated/
+**/android/app/build/
+**/android/.idea/
+
+# iOS
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/.generated/
+**/ios/Pods/
+**/ios/Podfile.lock
+
+# Mac
+.DS_Store
+
+# Sensitive Data (IMPORTANT)
+# If you create a file for API keys later, ignore it here!
+.env
+api_keys.dart
