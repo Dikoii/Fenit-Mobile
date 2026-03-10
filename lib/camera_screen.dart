@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart'; // Specific iOS widgets
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'api_service.dart';
 import 'result_screen.dart';
 import 'history_service.dart';
@@ -19,6 +20,7 @@ class CameraScreen extends StatefulWidget {
 class _CameraScreenState extends State<CameraScreen> {
   late CameraController _controller;
   bool _isProcessing = false;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -68,6 +70,41 @@ class _CameraScreenState extends State<CameraScreen> {
         context: context,
         builder: (ctx) => CupertinoAlertDialog(
           title: const Text("Scan Failed"),
+          content: Text(e.toString()),
+          actions: [CupertinoDialogAction(child: const Text("OK"), onPressed: () => Navigator.pop(ctx))],
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _pickFromGallery() async {
+    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile == null) return; // User cancelled
+
+    HapticFeedback.mediumImpact();
+    setState(() => _isProcessing = true);
+
+    try {
+      final result = await ApiService.uploadAndAnalyze(File(pickedFile.path));
+      await HistoryService.saveScan(result['fen'] ?? '', pickedFile.path);
+
+      if (mounted) {
+        Navigator.pop(context);
+        Navigator.push(
+          context,
+          CupertinoPageRoute(
+            builder: (context) => ResultScreen(imagePath: pickedFile.path, apiResult: result),
+          ),
+        );
+      }
+    } catch (e) {
+      HapticFeedback.vibrate();
+      showCupertinoDialog(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: const Text("Analysis Failed"),
           content: Text(e.toString()),
           actions: [CupertinoDialogAction(child: const Text("OK"), onPressed: () => Navigator.pop(ctx))],
         ),
@@ -225,9 +262,7 @@ class _CameraScreenState extends State<CameraScreen> {
                       // Gallery Button (Bottom Left)
                       IconButton(
                         icon: const Icon(CupertinoIcons.photo_on_rectangle, color: Colors.white, size: 28),
-                        onPressed: () {
-                           // Gallery logic 
-                        }, 
+                        onPressed: _isProcessing ? null : _pickFromGallery,
                       ),
 
                       // Shutter Button (The Native Look)
