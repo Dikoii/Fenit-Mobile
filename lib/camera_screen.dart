@@ -1,13 +1,8 @@
-import 'dart:io';
 import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart'; // Specific iOS widgets
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
-import 'api_service.dart';
-import 'result_screen.dart';
-import 'history_service.dart';
 
 class CameraScreen extends StatefulWidget {
   final List<CameraDescription> cameras;
@@ -19,14 +14,16 @@ class CameraScreen extends StatefulWidget {
 
 class _CameraScreenState extends State<CameraScreen> {
   late CameraController _controller;
-  bool _isProcessing = false;
-  final ImagePicker _picker = ImagePicker();
+  bool _isCapturing = false;
 
   @override
   void initState() {
     super.initState();
-    // Use MAX resolution for the preview to look crisp like native iOS
-    _controller = CameraController(widget.cameras[0], ResolutionPreset.max, enableAudio: false);
+    _controller = CameraController(
+      widget.cameras[0],
+      ResolutionPreset.max,
+      enableAudio: false,
+    );
     _controller.initialize().then((_) {
       if (!mounted) return;
       setState(() {});
@@ -39,86 +36,48 @@ class _CameraScreenState extends State<CameraScreen> {
     super.dispose();
   }
 
-  Future<void> _scanBoard() async {
-    HapticFeedback.mediumImpact(); // Physical click feel
-    if (_controller.value.isTakingPicture) return;
-    
-    setState(() => _isProcessing = true);
+  Future<void> _capturePhoto() async {
+    if (_controller.value.isTakingPicture || _isCapturing) return;
+
+    HapticFeedback.mediumImpact();
+    setState(() => _isCapturing = true);
 
     try {
       final XFile rawImage = await _controller.takePicture();
-      HapticFeedback.heavyImpact(); // Success thud
-
-      final result = await ApiService.uploadAndAnalyze(File(rawImage.path));
-      
-      // Save to History
-      await HistoryService.saveScan(result['fen'] ?? '', rawImage.path);
+      HapticFeedback.heavyImpact();
 
       if (mounted) {
-        Navigator.pop(context); // Close camera modal first
-        Navigator.push(
-          context,
-          CupertinoPageRoute(
-            builder: (context) => ResultScreen(imagePath: rawImage.path, apiResult: result),
-          ),
-        );
+        // Return the image path to the caller (HomePage)
+        Navigator.pop(context, rawImage.path);
       }
     } catch (e) {
       HapticFeedback.vibrate();
-      // Use iOS style Alert Dialog instead of SnackBar (Native feel)
-      showCupertinoDialog(
-        context: context,
-        builder: (ctx) => CupertinoAlertDialog(
-          title: const Text("Scan Failed"),
-          content: Text(e.toString()),
-          actions: [CupertinoDialogAction(child: const Text("OK"), onPressed: () => Navigator.pop(ctx))],
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isProcessing = false);
-    }
-  }
-
-  Future<void> _pickFromGallery() async {
-    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile == null) return; // User cancelled
-
-    HapticFeedback.mediumImpact();
-    setState(() => _isProcessing = true);
-
-    try {
-      final result = await ApiService.uploadAndAnalyze(File(pickedFile.path));
-      await HistoryService.saveScan(result['fen'] ?? '', pickedFile.path);
-
       if (mounted) {
-        Navigator.pop(context);
-        Navigator.push(
-          context,
-          CupertinoPageRoute(
-            builder: (context) => ResultScreen(imagePath: pickedFile.path, apiResult: result),
+        showCupertinoDialog(
+          context: context,
+          builder: (ctx) => CupertinoAlertDialog(
+            title: const Text('Capture Failed'),
+            content: Text(e.toString()),
+            actions: [
+              CupertinoDialogAction(
+                child: const Text('OK'),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
           ),
         );
       }
-    } catch (e) {
-      HapticFeedback.vibrate();
-      showCupertinoDialog(
-        context: context,
-        builder: (ctx) => CupertinoAlertDialog(
-          title: const Text("Analysis Failed"),
-          content: Text(e.toString()),
-          actions: [CupertinoDialogAction(child: const Text("OK"), onPressed: () => Navigator.pop(ctx))],
-        ),
-      );
     } finally {
-      if (mounted) setState(() => _isProcessing = false);
+      if (mounted) setState(() => _isCapturing = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_controller.value.isInitialized) return const Scaffold(backgroundColor: Colors.black);
+    if (!_controller.value.isInitialized) {
+      return const Scaffold(backgroundColor: Colors.black);
+    }
 
-    // This scales the camera to fill the screen correctly (Crop-to-fill)
     final size = MediaQuery.of(context).size;
     var scale = size.aspectRatio * _controller.value.aspectRatio;
     if (scale < 1) scale = 1 / scale;
@@ -127,24 +86,25 @@ class _CameraScreenState extends State<CameraScreen> {
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // 1. Full Screen Camera Preview
+          // Full-screen camera preview
           Transform.scale(
             scale: scale,
             child: Center(child: CameraPreview(_controller)),
           ),
 
-          // 2. Top Controls (SafeArea)
+          // Top controls
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Close Button
+                    // Close button
                     GestureDetector(
                       onTap: () => Navigator.pop(context),
                       child: Container(
@@ -153,14 +113,17 @@ class _CameraScreenState extends State<CameraScreen> {
                           color: Colors.black.withOpacity(0.4),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 24),
+                        child: const Icon(
+                          CupertinoIcons.xmark,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                       ),
                     ),
-                    
-                    // Flash Button
+                    // Flash button
                     GestureDetector(
                       onTap: () {
-                        // Toggle flash logic
+                        // Toggle flash (placeholder)
                       },
                       child: Container(
                         padding: const EdgeInsets.all(8),
@@ -168,7 +131,11 @@ class _CameraScreenState extends State<CameraScreen> {
                           color: Colors.black.withOpacity(0.4),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(CupertinoIcons.bolt_fill, color: Colors.white, size: 24),
+                        child: const Icon(
+                          CupertinoIcons.bolt_fill,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                       ),
                     ),
                   ],
@@ -177,81 +144,88 @@ class _CameraScreenState extends State<CameraScreen> {
             ),
           ),
 
-          // 3. Scanner Overlay (iOS Corners)
+          // Scanner overlay (corner brackets)
           Center(
             child: SizedBox(
               width: 280,
               height: 280,
               child: Stack(
                 children: [
-                  // Top Left
                   Align(
                     alignment: Alignment.topLeft,
                     child: Container(
-                      width: 40, height: 40,
+                      width: 40,
+                      height: 40,
                       decoration: const BoxDecoration(
                         border: Border(
-                          top: BorderSide(color: Color(0xFFFFCC00), width: 4), // iOS Yellow
+                          top: BorderSide(color: Color(0xFFFFCC00), width: 4),
                           left: BorderSide(color: Color(0xFFFFCC00), width: 4),
-                        )
+                        ),
                       ),
                     ),
                   ),
-                  // Top Right
                   Align(
                     alignment: Alignment.topRight,
                     child: Container(
-                      width: 40, height: 40,
+                      width: 40,
+                      height: 40,
                       decoration: const BoxDecoration(
                         border: Border(
                           top: BorderSide(color: Color(0xFFFFCC00), width: 4),
                           right: BorderSide(color: Color(0xFFFFCC00), width: 4),
-                        )
+                        ),
                       ),
                     ),
                   ),
-                  // Bottom Left
                   Align(
                     alignment: Alignment.bottomLeft,
                     child: Container(
-                      width: 40, height: 40,
+                      width: 40,
+                      height: 40,
                       decoration: const BoxDecoration(
                         border: Border(
-                          bottom: BorderSide(color: Color(0xFFFFCC00), width: 4),
+                          bottom:
+                              BorderSide(color: Color(0xFFFFCC00), width: 4),
                           left: BorderSide(color: Color(0xFFFFCC00), width: 4),
-                        )
+                        ),
                       ),
                     ),
                   ),
-                  // Bottom Right
                   Align(
                     alignment: Alignment.bottomRight,
                     child: Container(
-                      width: 40, height: 40,
+                      width: 40,
+                      height: 40,
                       decoration: const BoxDecoration(
                         border: Border(
-                          bottom: BorderSide(color: Color(0xFFFFCC00), width: 4),
-                          right: BorderSide(color: Color(0xFFFFCC00), width: 4),
-                        )
+                          bottom:
+                              BorderSide(color: Color(0xFFFFCC00), width: 4),
+                          right:
+                              BorderSide(color: Color(0xFFFFCC00), width: 4),
+                        ),
                       ),
                     ),
                   ),
-                  
-                  if (_isProcessing) 
-                    const Center(child: CupertinoActivityIndicator(color: Colors.white, radius: 20))
+                  if (_isCapturing)
+                    const Center(
+                      child: CupertinoActivityIndicator(
+                        color: Colors.white,
+                        radius: 20,
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
 
-          // 5. Native iOS Bottom Bar
+          // Bottom bar
           Positioned(
             bottom: 0,
             left: 0,
             right: 0,
             child: ClipRect(
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20), // The "Frosted Glass" effect
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                 child: Container(
                   height: 160,
                   color: Colors.black.withOpacity(0.3),
@@ -259,15 +233,12 @@ class _CameraScreenState extends State<CameraScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      // Gallery Button (Bottom Left)
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.photo_on_rectangle, color: Colors.white, size: 28),
-                        onPressed: _isProcessing ? null : _pickFromGallery,
-                      ),
+                      // Placeholder for symmetry
+                      const SizedBox(width: 48),
 
-                      // Shutter Button (The Native Look)
+                      // Shutter button
                       GestureDetector(
-                        onTap: _isProcessing ? null : _scanBoard,
+                        onTap: _isCapturing ? null : _capturePhoto,
                         child: Container(
                           width: 72,
                           height: 72,
@@ -286,11 +257,8 @@ class _CameraScreenState extends State<CameraScreen> {
                         ),
                       ),
 
-                      // Rotate Camera
-                      IconButton(
-                        icon: const Icon(CupertinoIcons.switch_camera, color: Colors.white, size: 28),
-                        onPressed: () {}, 
-                      ),
+                      // Placeholder for symmetry
+                      const SizedBox(width: 48),
                     ],
                   ),
                 ),
