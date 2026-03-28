@@ -6,7 +6,7 @@ class ApiService {
   // Replace with your laptop's actual local IPv4 address if testing on a physical device over WiFi
   // E.g., http://192.168.1.5:8000/predict/
   // If using Android Emulator pointing to localhost, use http://10.0.2.2:8000/predict/
-  static final String _baseUrl = 'http://10.0.2.2:8000/predict/';
+  static final String _baseUrl = 'http://localhost:8000/predict/';
 
   static Future<Map<String, dynamic>> uploadAndAnalyze(File image) async {
     try {
