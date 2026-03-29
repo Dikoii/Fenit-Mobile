@@ -1,21 +1,30 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_chess_board/flutter_chess_board.dart' hide Color;
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:camera/camera.dart';
 import 'api_service.dart';
 import 'history_service.dart';
-import 'gallery_page.dart';
-import 'home_page.dart';
+import 'widgets/editable_title.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'core/app_theme.dart';
+import 'logic/chess_board_logic.dart';
+import 'widgets/analysis/board_grid_widget.dart';
+import 'widgets/analysis/piece_palette_widget.dart';
+import 'widgets/analysis/fen_panel_widget.dart';
 
 class AnalysisPage extends StatefulWidget {
   final String imagePath;
   final List<CameraDescription> cameras;
-  // For loading saved results from gallery
   final String? savedFen;
   final bool isFromGallery;
+  final bool isBlankBoard;
+  final String? scanTimestamp;
+  final String? scanTitle;
 
   const AnalysisPage({
     super.key,
@@ -23,6 +32,9 @@ class AnalysisPage extends StatefulWidget {
     required this.cameras,
     this.savedFen,
     this.isFromGallery = false,
+    this.isBlankBoard = false,
+    this.scanTimestamp,
+    this.scanTitle,
   });
 
   @override
@@ -30,34 +42,81 @@ class AnalysisPage extends StatefulWidget {
 }
 
 class _AnalysisPageState extends State<AnalysisPage> {
-  late ChessBoardController _boardController;
   String _fen = '8/8/8/8/8/8/8/8 w - - 0 1';
   bool _isLoading = true;
   double _confidence = 1.0;
   bool _isSaved = false;
 
+  // Editor state
+  String? _selectedPiece;
+
+  late String _title;
+  String? _currentScanId;
+
+  final GlobalKey _boardKey = GlobalKey();
+
+  Future<String?> _captureBoardThumbnail() async {
+    try {
+      final boundary =
+          _boardKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
+      if (boundary == null) return null;
+
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      final pngBytes = byteData?.buffer.asUint8List();
+      if (pngBytes == null) return null;
+
+      final directory = await getApplicationDocumentsDirectory();
+      final File imgFile = File(
+        '${directory.path}/scan_thumb_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      await imgFile.writeAsBytes(pngBytes);
+      return imgFile.path;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  String _generateDefaultTitle() {
+    final now = DateTime.now();
+    final months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return "Scan - ${months[now.month - 1]} ${now.day}, ${now.hour}:${now.minute.toString().padLeft(2, '0')}";
+  }
+
   @override
   void initState() {
     super.initState();
-    _boardController = ChessBoardController();
+    _title = widget.scanTitle ?? _generateDefaultTitle();
+    _currentScanId = widget.scanTimestamp;
 
-    if (widget.isFromGallery && widget.savedFen != null) {
-      // Loading from saved gallery item
+    if (widget.isBlankBoard) {
+      _fen = '8/8/8/8/8/8/8/8 w - - 0 1';
+      _isLoading = false;
+      _isSaved = false;
+    } else if (widget.isFromGallery && widget.savedFen != null) {
       _fen = widget.savedFen!;
       _isLoading = false;
       _isSaved = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        try {
-          _boardController.loadFen(_fen);
-        } catch (e) {
-          debugPrint('FEN load error: $e');
-        }
-      });
     } else {
-      // New image — analyze via API
       _analyzeImage();
     }
   }
+
+  // ─── BACKEND LOGIC (unchanged) ─────────────────────────────────────
 
   Future<void> _analyzeImage() async {
     try {
@@ -68,11 +127,6 @@ class _AnalysisPageState extends State<AnalysisPage> {
           _confidence = (result['confidence'] ?? 1.0).toDouble();
           _isLoading = false;
         });
-        try {
-          _boardController.loadFen(_fen);
-        } catch (e) {
-          debugPrint('FEN load error: $e');
-        }
       }
     } catch (e) {
       if (mounted) {
@@ -98,25 +152,13 @@ class _AnalysisPageState extends State<AnalysisPage> {
     );
   }
 
-  void _onBoardChanged() {
-    // Update FEN when pieces are moved
-    final currentFen = _boardController.getFen();
-    if (currentFen != null && mounted) {
-      setState(() {
-        _fen = currentFen;
-      });
-    }
-  }
-
   void _copyFen() {
     Clipboard.setData(ClipboardData(text: _fen));
     HapticFeedback.lightImpact();
-
-    // Show brief toast via overlay
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('FEN copied to clipboard'),
-        backgroundColor: const Color(0xFF1C1C1E),
+        backgroundColor: AppTheme.secondarySurface,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         duration: const Duration(seconds: 1),
@@ -124,87 +166,189 @@ class _AnalysisPageState extends State<AnalysisPage> {
     );
   }
 
-  void _shareGeneral() {
-    Share.share('Chess Position FEN: $_fen');
+  void _shareGeneral() async {
+    HapticFeedback.mediumImpact();
+    // This triggers the native iOS slide-up Share Sheet
+    final box = context.findRenderObject() as RenderBox?;
+
+    await Share.share(
+      'Check out this chess position from Fenit: $_fen',
+      subject: 'Chess Position FEN',
+      sharePositionOrigin: box != null
+          ? box.localToGlobal(Offset.zero) & box.size
+          : null,
+    );
   }
 
-  void _shareWhatsApp() async {
-    // General share with pre-filled text (WhatsApp will be an option)
-    Share.share('Check out this chess position!\n\nFEN: $_fen');
+  Future<void> _openInLichess() async {
+    HapticFeedback.lightImpact();
+    final String encodedFen = Uri.encodeComponent(_fen);
+    final Uri url = Uri.parse('https://lichess.org/analysis/$encodedFen');
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not launch Lichess')),
+        );
+      }
+    }
   }
 
-  void _shareEmail() {
-    Share.share(
-      'Chess Position FEN:\n\n$_fen',
-      subject: 'Chess Position from Fenit',
+  Future<void> _openInChessCom() async {
+    HapticFeedback.lightImpact();
+    final String encodedFen = Uri.encodeComponent(_fen);
+    final Uri url = Uri.parse('https://www.chess.com/analysis?fen=$encodedFen');
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not launch Chess.com')),
+        );
+      }
+    }
+  }
+
+  void _showExportSheet() {
+    HapticFeedback.mediumImpact();
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoActionSheet(
+        title: const Text('Export Position'),
+        message: const Text('Where would you like to analyze this board?'),
+        actions: <CupertinoActionSheetAction>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              _shareGeneral();
+            },
+            child: const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(CupertinoIcons.share, size: 20),
+                SizedBox(width: 10),
+                Text('Share FEN...'),
+              ],
+            ),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              _openInLichess();
+            },
+            child: const Text('Open in Lichess'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              _openInChessCom();
+            },
+            child: const Text('Open in Chess.com'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
     );
   }
 
   Future<void> _saveToGallery() async {
     HapticFeedback.mediumImpact();
-    await HistoryService.saveScan(_fen, widget.imagePath);
-    setState(() => _isSaved = true);
 
+    final capturedPath = await _captureBoardThumbnail();
+
+    if (_currentScanId == null) {
+      _currentScanId = await HistoryService.saveScan(
+        _fen,
+        capturedPath ?? widget.imagePath,
+        _title,
+      );
+    } else {
+      await HistoryService.updateScan(
+        _currentScanId!,
+        newFen: _fen,
+        newTitle: _title,
+        newImagePath: capturedPath,
+      );
+    }
+
+    setState(() => _isSaved = true);
+    
+    // Redirect back to home after saving
     if (mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        CupertinoPageRoute(
-          builder: (_) => GalleryPage(cameras: widget.cameras),
-        ),
-        (route) => false,
-      );
-      // Push home beneath so back from gallery goes home
-      Navigator.push(
-        context,
-        CupertinoPageRoute(
-          builder: (_) => HomePage(cameras: widget.cameras),
-        ),
-      );
-      Navigator.push(
-        context,
-        CupertinoPageRoute(
-          builder: (_) => GalleryPage(cameras: widget.cameras),
-        ),
-      );
+      Navigator.pop(context);
     }
   }
 
   Future<bool> _onBackPressed() async {
-    if (_isSaved || widget.isFromGallery) {
-      return true; // Already saved or just viewing, allow back
-    }
+    final bool isEmptyBoard = _fen.startsWith('8/8/8/8/8/8/8/8');
+    final bool hasUnsavedChanges = !_isSaved && _fen != widget.savedFen;
 
-    final result = await showCupertinoDialog<bool>(
+    if (!hasUnsavedChanges || isEmptyBoard) return true;
+
+    // If they try to go back, show our native Alert instead
+    _showExitConfirmationDialog(context);
+    return false; // Don't pop yet, we handle it in the Dialog
+  }
+
+  void _showExitConfirmationDialog(BuildContext context) {
+    showCupertinoDialog<void>(
       context: context,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: const Text('Save Result?'),
-        content: const Text(
-          'Do you want to save this analysis before leaving?',
-        ),
-        actions: [
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Unsaved Position'),
+        content: const Text('Are you sure you want to discard your changes?'),
+        actions: <CupertinoDialogAction>[
           CupertinoDialogAction(
             isDestructiveAction: true,
+            onPressed: () {
+              Navigator.pop(context); // Close dialog
+              Navigator.pop(context); // Go back without saving
+            },
             child: const Text('Discard'),
-            onPressed: () => Navigator.pop(ctx, false),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
-            child: const Text('Save'),
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep Editing'),
           ),
         ],
       ),
     );
+  }
 
-    if (result == true) {
-      await HistoryService.saveScan(_fen, widget.imagePath);
+  // ─── BOARD EDITOR LOGIC ────────────────────────────────────────────
+
+  void _onPieceDropped(int row, int col, String pieceData) {
+    HapticFeedback.lightImpact();
+    final board = ChessBoardLogic.parseFenPosition(_fen);
+
+    if (pieceData == 'trash') {
+      board[row][col] = '';
+    } else if (pieceData.startsWith('board_')) {
+      final parts = pieceData.split('_');
+      final fromRow = int.parse(parts[2]);
+      final fromCol = int.parse(parts[3]);
+      final piece = parts[1];
+      board[fromRow][fromCol] = '';
+      board[row][col] = piece;
+    } else {
+      board[row][col] = pieceData;
     }
-    return true; // Allow pop
+
+    setState(() {
+      _fen = ChessBoardLogic.generateFenFromBoard(board);
+      _isSaved = false;
+    });
   }
 
-  void _retakePhoto() {
-    Navigator.pop(context); // Go back to HomePage/Camera
+  void _onPalettePieceSelected(String pieceKey) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedPiece = (_selectedPiece == pieceKey) ? null : pieceKey;
+    });
   }
+
+  // ─── UI ────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -219,8 +363,28 @@ class _AnalysisPageState extends State<AnalysisPage> {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
-          child: _isLoading ? _buildLoadingState() : _buildAnalysisContent(),
+          maintainBottomViewPadding: true,
+          child: DragTarget<String>(
+            onWillAcceptWithDetails: (_) => true,
+            onAcceptWithDetails: (details) {
+              final draggedData = details.data;
+              if (draggedData.startsWith('board_')) {
+                final parts = draggedData.split('_');
+                final fromRow = int.parse(parts[2]);
+                final fromCol = int.parse(parts[3]);
+                final board = ChessBoardLogic.parseFenPosition(_fen);
+                board[fromRow][fromCol] = '';
+                setState(
+                  () => _fen = ChessBoardLogic.generateFenFromBoard(board),
+                );
+                HapticFeedback.lightImpact();
+              }
+            },
+            builder: (context, candidateData, rejectedData) =>
+                _isLoading ? _buildLoadingState() : _buildAnalysisContent(),
+          ),
         ),
       ),
     );
@@ -237,7 +401,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
               children: [
                 const CupertinoActivityIndicator(
                   radius: 20,
-                  color: Color(0xFF0A84FF),
+                  color: AppTheme.accent,
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -253,305 +417,154 @@ class _AnalysisPageState extends State<AnalysisPage> {
   }
 
   Widget _buildAnalysisContent() {
+    final board = ChessBoardLogic.parseFenPosition(_fen);
+
     return Column(
       children: [
         _buildNavBar(),
-
-        // Chess Board
         Expanded(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0A84FF).withOpacity(0.15),
-                  blurRadius: 24,
-                  spreadRadius: 2,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(height: 4),
+                PiecePaletteWidget(
+                  selectedPiece: _selectedPiece,
+                  onPieceSelected: _onPalettePieceSelected,
                 ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: BoardGridWidget(
+                    board: board,
+                    onPieceDropped: _onPieceDropped,
+                    boundaryKey: _boardKey,
+                  ),
+                ),
+                const SizedBox(height: 10),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: ChessBoard(
-                controller: _boardController,
-                enableUserMoves: true,
-                boardColor: BoardColor.green,
-                onMove: () => _onBoardChanged(),
-              ),
-            ),
           ),
         ),
-
-        // Bottom panel
-        Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          decoration: const BoxDecoration(
-            color: Color(0xFF1C1C1E),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Retake button (conditional)
-              if (_confidence < 0.7)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: CupertinoButton(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    color: const Color(0xFFFF453A),
-                    borderRadius: BorderRadius.circular(10),
-                    onPressed: _retakePhoto,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(CupertinoIcons.camera, size: 16),
-                        SizedBox(width: 6),
-                        Text(
-                          'Low confidence — Retake photo',
-                          style: TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-              // FEN label + copy
-              const Text(
-                'FEN STRING',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.white12),
-                      ),
-                      child: Text(
-                        _fen,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontFamily: 'Courier',
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: _copyFen,
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2C2C2E),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.doc_on_clipboard,
-                        color: Color(0xFF0A84FF),
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Share buttons row
-              Row(
-                children: [
-                  _buildShareButton(
-                    icon: CupertinoIcons.chat_bubble_fill,
-                    label: 'Message',
-                    onTap: _shareWhatsApp,
-                  ),
-                  const SizedBox(width: 10),
-                  _buildShareButton(
-                    icon: CupertinoIcons.mail_solid,
-                    label: 'Email',
-                    onTap: _shareEmail,
-                  ),
-                  const SizedBox(width: 10),
-                  _buildShareButton(
-                    icon: CupertinoIcons.share,
-                    label: 'Share',
-                    onTap: _shareGeneral,
-                  ),
-                  const Spacer(),
-                  // Save to Gallery
-                  if (!_isSaved)
-                    GestureDetector(
-                      onTap: _saveToGallery,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0A84FF), Color(0xFF5E5CE6)],
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              CupertinoIcons.tray_arrow_down_fill,
-                              color: Colors.white,
-                              size: 16,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Save',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF30D158).withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            CupertinoIcons.checkmark_circle_fill,
-                            color: Color(0xFF30D158),
-                            size: 16,
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Saved',
-                            style: TextStyle(
-                              color: Color(0xFF30D158),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
+        _buildBottomPanel(),
       ],
     );
   }
 
-  Widget _buildNavBar() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _buildBottomPanel() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      decoration: const BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
-            onTap: () async {
-              final shouldPop = await _onBackPressed();
-              if (shouldPop && context.mounted) {
-                Navigator.of(context).pop();
-              }
-            },
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1E),
-                borderRadius: BorderRadius.circular(10),
+          // Low confidence warning
+          if (_confidence < 0.7)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      CupertinoIcons.exclamationmark_triangle_fill,
+                      color: AppTheme.error,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Low confidence — consider retaking',
+                      style: TextStyle(
+                        color: AppTheme.error.withValues(alpha: 0.9),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(
-                CupertinoIcons.chevron_back,
-                color: Colors.white,
-                size: 20,
+            ),
+
+          FenPanelWidget(fen: _fen, onCopy: _copyFen),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              color: _isSaved
+                  ? AppTheme.success.withValues(alpha: 0.12)
+                  : AppTheme.accent,
+              borderRadius: BorderRadius.circular(14),
+              onPressed: _isSaved ? null : _saveToGallery,
+              child: Text(
+                _isSaved ? 'Saved' : 'Save',
+                style: TextStyle(
+                  color: _isSaved ? AppTheme.success : Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
-          const Text(
-            'ANALYSIS',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
-              letterSpacing: 1.2,
-            ),
-          ),
-          GestureDetector(
-            onTap: _shareGeneral,
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1E),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                CupertinoIcons.share,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
+          const SizedBox(height: 10),
         ],
       ),
     );
   }
 
-  Widget _buildShareButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF2C2C2E),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: Colors.white70, size: 14),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
+  Widget _buildNavBar() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          CupertinoButton(
+            padding: const EdgeInsets.all(8),
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              final shouldPop = await _onBackPressed();
+              if (shouldPop && mounted) {
+                navigator.pop();
+              }
+            },
+            child: const Icon(
+              CupertinoIcons.chevron_back,
+              color: AppTheme.accent,
+              size: 22,
             ),
-          ],
-        ),
+          ),
+          EditableTitle(
+            initialName: _title,
+            onNameChanged: (newName) async {
+              setState(() => _title = newName);
+              if (_currentScanId != null) {
+                await HistoryService.updateScan(
+                  _currentScanId!,
+                  newTitle: newName,
+                );
+              }
+            },
+          ),
+          CupertinoButton(
+            padding: const EdgeInsets.all(8),
+            onPressed: _showExportSheet,
+            child: const Icon(
+              CupertinoIcons.share,
+              color: AppTheme.accent,
+              size: 22,
+            ),
+          ),
+        ],
       ),
     );
   }

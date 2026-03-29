@@ -3,6 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 class CameraScreen extends StatefulWidget {
   final List<CameraDescription> cameras;
@@ -15,6 +16,31 @@ class CameraScreen extends StatefulWidget {
 class _CameraScreenState extends State<CameraScreen> {
   late CameraController _controller;
   bool _isCapturing = false;
+  bool _isFlashOn = false;
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickFromGallery() async {
+    final XFile? pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile == null) return;
+
+    HapticFeedback.mediumImpact();
+    if (mounted) {
+      Navigator.pop(context, pickedFile.path);
+    }
+  }
+
+  Future<void> _toggleFlash() async {
+    if (!_controller.value.isInitialized) return;
+    HapticFeedback.selectionClick();
+    
+    try {
+      final newMode = _isFlashOn ? FlashMode.off : FlashMode.always;
+      await _controller.setFlashMode(newMode);
+      setState(() => _isFlashOn = !_isFlashOn);
+    } catch (e) {
+      debugPrint('Failed to toggle flash: $e');
+    }
+  }
 
   @override
   void initState() {
@@ -110,7 +136,7 @@ class _CameraScreenState extends State<CameraScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.4),
+                          color: Colors.black.withValues(alpha: 0.4),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -122,17 +148,16 @@ class _CameraScreenState extends State<CameraScreen> {
                     ),
                     // Flash button
                     GestureDetector(
-                      onTap: () {
-                        // Toggle flash (placeholder)
-                      },
-                      child: Container(
+                      onTap: _toggleFlash,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.4),
+                          color: _isFlashOn ? const Color(0xFF0A84FF) : Colors.black.withValues(alpha: 0.4),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          CupertinoIcons.bolt_fill,
+                        child: Icon(
+                          _isFlashOn ? CupertinoIcons.bolt_fill : CupertinoIcons.bolt_slash_fill,
                           color: Colors.white,
                           size: 24,
                         ),
@@ -228,13 +253,24 @@ class _CameraScreenState extends State<CameraScreen> {
                 filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                 child: Container(
                   height: 160,
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   alignment: Alignment.center,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      // Placeholder for symmetry
-                      const SizedBox(width: 48),
+                      // Gallery button
+                      GestureDetector(
+                        onTap: _pickFromGallery,
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.1),
+                          ),
+                          child: const Icon(CupertinoIcons.photo, color: Colors.white, size: 24),
+                        ),
+                      ),
 
                       // Shutter button
                       GestureDetector(
@@ -245,7 +281,7 @@ class _CameraScreenState extends State<CameraScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(color: Colors.white, width: 4),
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.1),
                           ),
                           child: Container(
                             margin: const EdgeInsets.all(3),
