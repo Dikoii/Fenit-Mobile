@@ -72,5 +72,10 @@
 	<string>We need microphone access for video recording.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>We need access to save chess board snapshots.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+	</array>
 </dict>
 </plist>

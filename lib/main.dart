@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
-import 'splash_screen.dart';
+import 'history_screen.dart';
+import 'core/app_theme.dart';
 
 List<CameraDescription> cameras = [];
 
@@ -9,8 +10,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     cameras = await availableCameras();
-  } on CameraException catch (e) {
-    print('Error: $e.code');
+  } on CameraException catch (_) {
+    // Silence or handle appropriately for production
   }
 
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
@@ -26,14 +27,8 @@ class FenitApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Fenit',
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: Colors.black,
-        primaryColor: const Color(0xFF0A84FF),
-        useMaterial3: true,
-        fontFamily: 'Roboto',
-      ),
-      home: SplashScreen(cameras: cameras),
+      theme: AppTheme.darkTheme,
+      home: HistoryScreen(cameras: cameras),
     );
   }
 }
