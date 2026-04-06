@@ -157,7 +157,7 @@ class _CameraScreenState extends State<CameraScreen> {
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          _isFlashOn ? CupertinoIcons.bolt_fill : CupertinoIcons.bolt_slash_fill,
+                          _isFlashOn ? CupertinoIcons.bolt_fill : CupertinoIcons.bolt,
                           color: Colors.white,
                           size: 24,
                         ),

@@ -477,7 +477,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 child: Row(
                   children: [
                     const Icon(
-                      CupertinoIcons.exclamationmark_triangle_fill,
+                      CupertinoIcons.exclamationmark_triangle,
                       color: AppTheme.error,
                       size: 14,
                     ),

@@ -40,5 +40,5 @@ class AppConstants {
   /// The base URL for the chess recognition backend.
   /// For local testing: 'http://localhost:8000/predict/'
   /// For physical device: E.g., http://192.168.1.5:8000/predict/
-  static const String apiBaseUrl = 'http://localhost:8000/predict/';
+  static const String apiBaseUrl = 'http://192.168.1.4:8000/predict/';
 }

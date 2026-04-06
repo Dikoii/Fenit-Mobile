@@ -65,7 +65,7 @@ class FenPanelWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  CupertinoIcons.doc_on_clipboard_fill,
+                  CupertinoIcons.doc_on_clipboard,
                   color: AppTheme.accent,
                   size: 20,
                 ),

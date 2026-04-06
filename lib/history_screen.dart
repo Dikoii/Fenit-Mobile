@@ -144,7 +144,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(CupertinoIcons.camera_fill, color: Colors.white),
+                        Icon(CupertinoIcons.camera, color: Colors.white),
                         SizedBox(width: 8),
                         Text("New Scan", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                       ],
