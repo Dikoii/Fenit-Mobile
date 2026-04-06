@@ -4,7 +4,7 @@ import '../../core/app_theme.dart';
 
 /// A compact, stylized display for the current board FEN notation.
 /// Includes support for copying to the system clipboard and haptic feedback.
-class FenPanelWidget extends StatelessWidget {
+class FenPanelWidget extends StatefulWidget {
   final String fen;
   final VoidCallback onCopy;
 
@@ -13,6 +13,26 @@ class FenPanelWidget extends StatelessWidget {
     required this.fen,
     required this.onCopy,
   });
+
+  @override
+  State<FenPanelWidget> createState() => _FenPanelWidgetState();
+}
+
+class _FenPanelWidgetState extends State<FenPanelWidget> {
+  bool _isCopied = false;
+
+  void _handleCopy() {
+    widget.onCopy();
+    
+    if (mounted) {
+      setState(() => _isCopied = true);
+      Future.delayed(const Duration(milliseconds: 1500), () {
+        if (mounted) {
+          setState(() => _isCopied = false);
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +63,7 @@ class FenPanelWidget extends StatelessWidget {
                     border: Border.all(color: Colors.white12),
                   ),
                   child: Text(
-                    fen,
+                    widget.fen,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -57,16 +77,19 @@ class FenPanelWidget extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             GestureDetector(
-              onTap: onCopy,
-              child: Container(
+              onTap: _handleCopy,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppTheme.secondarySurface,
+                  color: _isCopied 
+                      ? AppTheme.success.withValues(alpha: 0.15) 
+                      : AppTheme.secondarySurface,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  CupertinoIcons.doc_on_clipboard,
-                  color: AppTheme.accent,
+                child: Icon(
+                  _isCopied ? CupertinoIcons.checkmark_alt : CupertinoIcons.doc_on_clipboard,
+                  color: _isCopied ? AppTheme.success : AppTheme.accent,
                   size: 20,
                 ),
               ),

@@ -136,7 +136,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
     }
   }
 
-  void _showErrorDialog(String message) {
+  void _showErrorDialog(String rawMessage) {
+    // Clean up technical exception jargon
+    final message = rawMessage.startsWith('Exception: ') 
+        ? rawMessage.substring(11) 
+        : rawMessage;
+
     showCupertinoDialog(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
@@ -144,8 +149,17 @@ class _AnalysisPageState extends State<AnalysisPage> {
         content: Text(message),
         actions: [
           CupertinoDialogAction(
-            child: const Text('OK'),
+            child: const Text('Cancel'),
             onPressed: () => Navigator.pop(ctx),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            child: const Text('Try Again'),
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              setState(() => _isLoading = true);
+              _analyzeImage(); // Retry
+            },
           ),
         ],
       ),
@@ -155,15 +169,62 @@ class _AnalysisPageState extends State<AnalysisPage> {
   void _copyFen() {
     Clipboard.setData(ClipboardData(text: _fen));
     HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('FEN copied to clipboard'),
-        backgroundColor: AppTheme.secondarySurface,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: const Duration(seconds: 1),
+    
+    // Show iOS System Toast
+    final overlay = Overlay.of(context);
+    late OverlayEntry entry;
+    
+    entry = OverlayEntry(
+      builder: (context) => Positioned(
+        top: MediaQuery.of(context).padding.top + 12,
+        left: 0,
+        right: 0,
+        child: SafeArea(
+          child: Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1C1C1E),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppTheme.accent, width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(CupertinoIcons.checkmark_alt, color: Colors.white, size: 16),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'Copied to Clipboard',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
+
+    overlay.insert(entry);
+    
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      entry.remove();
+    });
   }
 
   void _shareGeneral() async {
@@ -222,7 +283,6 @@ class _AnalysisPageState extends State<AnalysisPage> {
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(CupertinoIcons.share, size: 20),
                 SizedBox(width: 10),
                 Text('Share FEN...'),
               ],
