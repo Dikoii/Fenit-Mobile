@@ -35,19 +35,9 @@ class PiecePaletteWidget extends StatelessWidget {
                   width: 1.5,
                 ),
               ),
-              child: _getPieceIcon(code, isSelected ? 32 : 28),
+              child: _getPieceIcon(code, 28),
             ),
           ),
-          if (isSelected)
-            Container(
-              margin: const EdgeInsets.only(top: 4),
-              width: 4,
-              height: 4,
-              decoration: const BoxDecoration(
-                color: AppTheme.accent,
-                shape: BoxShape.circle,
-              ),
-            ),
         ],
       ),
     );
