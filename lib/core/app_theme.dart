@@ -28,7 +28,14 @@ class AppTheme {
       brightness: Brightness.dark,
     ),
     useMaterial3: true,
-    fontFamily: 'Inter', // Modern, clean font
+    fontFamily: 'Inter',
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
   );
 }
 

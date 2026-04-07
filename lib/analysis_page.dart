@@ -590,34 +590,42 @@ class _AnalysisPageState extends State<AnalysisPage> {
         children: [
           CupertinoButton(
             padding: const EdgeInsets.all(8),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              final shouldPop = await _onBackPressed();
-              if (shouldPop && mounted) {
-                navigator.pop();
-              }
-            },
+            onPressed: _isLoading 
+                ? null 
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final shouldPop = await _onBackPressed();
+                    if (shouldPop && mounted) {
+                      navigator.pop();
+                    }
+                  },
             child: const Icon(
               CupertinoIcons.chevron_back,
               color: AppTheme.accent,
               size: 22,
             ),
           ),
-          EditableTitle(
-            initialName: _title,
-            onNameChanged: (newName) async {
-              setState(() => _title = newName);
-              if (_currentScanId != null) {
-                await HistoryService.updateScan(
-                  _currentScanId!,
-                  newTitle: newName,
-                );
-              }
-            },
+          IgnorePointer(
+            ignoring: _isLoading,
+            child: Opacity(
+              opacity: _isLoading ? 0.4 : 1.0,
+              child: EditableTitle(
+                initialName: _title,
+                onNameChanged: (newName) async {
+                  setState(() => _title = newName);
+                  if (_currentScanId != null) {
+                    await HistoryService.updateScan(
+                      _currentScanId!,
+                      newTitle: newName,
+                    );
+                  }
+                },
+              ),
+            ),
           ),
           CupertinoButton(
             padding: const EdgeInsets.all(8),
-            onPressed: _showExportSheet,
+            onPressed: _isLoading ? null : _showExportSheet,
             child: const Icon(
               CupertinoIcons.share,
               color: AppTheme.accent,

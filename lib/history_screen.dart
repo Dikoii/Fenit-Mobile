@@ -56,7 +56,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       // Navigate to analysis page
       Navigator.push(
         context,
-        CupertinoPageRoute(
+        MaterialPageRoute(
           builder: (context) => AnalysisPage(
             imagePath: resultPath, // It might be a gallery image or camera capture
             cameras: widget.cameras,
@@ -69,7 +69,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void _openAnalysis(String fen, String timestamp, String title) {
     Navigator.push(
       context,
-      CupertinoPageRoute(
+      MaterialPageRoute(
         builder: (context) => AnalysisPage(
           imagePath: '',
           savedFen: fen,
@@ -100,7 +100,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     HapticFeedback.lightImpact();
                     Navigator.push(
                       context,
-                      CupertinoPageRoute(
+                      MaterialPageRoute(
                         builder: (context) => AnalysisPage(
                           imagePath: '',
                           cameras: widget.cameras,
