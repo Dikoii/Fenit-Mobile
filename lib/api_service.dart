@@ -33,9 +33,9 @@ class ApiService {
       } else {
         throw Exception('Something went wrong while analyzing the position. Please try again.');
       }
-    } on SocketException {
+    } on SocketException catch (_) {
       throw Exception('We couldn\'t reach the server. Please check your internet connection and try again.');
-    } on TimeoutException {
+    } on TimeoutException catch (_) {
       throw Exception('The connection timed out. Please check your internet connection and try again.');
     } catch (e) {
       // If it's already one of our human-readable exceptions, re-throw it
