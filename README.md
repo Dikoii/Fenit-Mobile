@@ -48,7 +48,7 @@ Unlike standard utility apps, Fenit was built using a strict design philosophy t
 
     ```bash
 
-    git clone https://github.com/yourusername/fenit_mobile.git
+    git clone https://github.com/Dikoii/Fenit-Mobile.git
 
     cd fenit_mobile
 
