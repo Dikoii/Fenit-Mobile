@@ -29,16 +29,6 @@ Unlike standard utility apps, Fenit was built using a strict design philosophy t
 - **Analysis Freeze**: A protective UI state that prevents interaction errors during complex background computations.
 - **History Tracking**: Local persistence using `shared_preferences` for quick retrieval of past scans.
 
----
-
-## 🔬 Scientific Validation
-
-The usability of Fenit was evaluated using the **System Usability Scale (SUS)**. 
-- **Sample Size:** [Insert N] participants.
-- **Mean SUS Score:** **[INSERT SCORE, e.g., 84.5]**
-- **Interpretation:** This score places the application in the **"Excellent"** category (Grade A), validating the effectiveness of the implemented design rules in reducing cognitive load.
-
----
 
 ## 🛠 Tech Stack
 
