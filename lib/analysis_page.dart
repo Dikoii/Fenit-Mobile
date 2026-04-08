@@ -408,6 +408,52 @@ class _AnalysisPageState extends State<AnalysisPage> {
     });
   }
 
+  void _onSquareTapped(int row, int col) {
+    if (_selectedPiece == null) return;
+    
+    HapticFeedback.lightImpact();
+    final board = ChessBoardLogic.parseFenPosition(_fen);
+    
+    if (_selectedPiece == 'trash') {
+      board[row][col] = '';
+    } else {
+      board[row][col] = _selectedPiece!;
+    }
+    
+    setState(() {
+      _fen = ChessBoardLogic.generateFenFromBoard(board);
+      _isSaved = false;
+    });
+  }
+
+  void _clearBoard() {
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Clear Board'),
+        content: const Text('Are you sure you want to clear all pieces from the board?'),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.pop(context);
+              HapticFeedback.mediumImpact();
+              setState(() {
+                _fen = '8/8/8/8/8/8/8/8 w - - 0 1';
+                _isSaved = false;
+              });
+            },
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ─── UI ────────────────────────────────────────────────────────────
 
   @override
@@ -486,7 +532,27 @@ class _AnalysisPageState extends State<AnalysisPage> {
           child: SingleChildScrollView(
             child: Column(
               children: [
-                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minSize: 32,
+                        onPressed: _clearBoard,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(CupertinoIcons.clear, size: 16, color: AppTheme.error.withValues(alpha: 0.8)),
+                            const SizedBox(width: 4),
+                            Text('Clear Board', style: TextStyle(fontSize: 14, color: AppTheme.error.withValues(alpha: 0.8))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 PiecePaletteWidget(
                   selectedPiece: _selectedPiece,
                   onPieceSelected: _onPalettePieceSelected,
@@ -496,6 +562,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                   child: BoardGridWidget(
                     board: board,
                     onPieceDropped: _onPieceDropped,
+                    onSquareTapped: _onSquareTapped,
                     boundaryKey: _boardKey,
                   ),
                 ),

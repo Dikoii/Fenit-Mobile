@@ -7,12 +7,14 @@ import 'package:chess_vectors_flutter/chess_vectors_flutter.dart';
 class BoardGridWidget extends StatelessWidget {
   final List<List<String>> board;
   final Function(int row, int col, String piece) onPieceDropped;
+  final Function(int row, int col)? onSquareTapped;
   final GlobalKey? boundaryKey;
 
   const BoardGridWidget({
     super.key,
     required this.board,
     required this.onPieceDropped,
+    this.onSquareTapped,
     this.boundaryKey,
   });
 
@@ -83,24 +85,32 @@ class BoardGridWidget extends StatelessWidget {
                         final c = index % 8;
                         final p = board[r][c];
 
-                        return DragTarget<String>(
-                          onWillAcceptWithDetails: (_) => true,
-                          onAcceptWithDetails: (details) => onPieceDropped(r, c, details.data),
-                          builder: (context, candidateData, rejectedData) {
-                            return Center(
-                              child: p.isEmpty 
-                                  ? const SizedBox() 
-                                  : Draggable<String>(
-                                      data: 'board_${p}_${r}_$c',
-                                      feedback: _getPieceWidget(p, squareSize * 0.9),
-                                      childWhenDragging: Opacity(
-                                        opacity: 0.3,
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (onSquareTapped != null) {
+                              onSquareTapped!(r, c);
+                            }
+                          },
+                          child: DragTarget<String>(
+                            onWillAcceptWithDetails: (_) => true,
+                            onAcceptWithDetails: (details) => onPieceDropped(r, c, details.data),
+                            builder: (context, candidateData, rejectedData) {
+                              return Center(
+                                child: p.isEmpty 
+                                    ? const SizedBox() 
+                                    : Draggable<String>(
+                                        data: 'board_${p}_${r}_$c',
+                                        feedback: _getPieceWidget(p, squareSize * 0.9),
+                                        childWhenDragging: Opacity(
+                                          opacity: 0.3,
+                                          child: _getPieceWidget(p, squareSize * 0.8),
+                                        ),
                                         child: _getPieceWidget(p, squareSize * 0.8),
                                       ),
-                                      child: _getPieceWidget(p, squareSize * 0.8),
-                                    ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         );
                       },
                     ),
