@@ -72,34 +72,40 @@ class PiecePaletteWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: SizedBox(
+          width: 380,
+          child: Column(
             children: [
-              _buildPieceKey('K', 'WK'),
-              _buildPieceKey('Q', 'WQ'),
-              _buildPieceKey('R', 'WR'),
-              _buildPieceKey('B', 'WB'),
-              _buildPieceKey('N', 'WN'),
-              _buildPieceKey('P', 'WP'),
-              _buildPieceKey('trash', 'DEL'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildPieceKey('k', 'BK'),
-              _buildPieceKey('q', 'BQ'),
-              _buildPieceKey('r', 'BR'),
-              _buildPieceKey('b', 'BB'),
-              _buildPieceKey('n', 'BN'),
-              _buildPieceKey('p', 'BP'),
-              const SizedBox(width: 44), // Alignment spacer
-            ],
-          ),
-        ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildPieceKey('K', 'WK'),
+                _buildPieceKey('Q', 'WQ'),
+                _buildPieceKey('R', 'WR'),
+                _buildPieceKey('B', 'WB'),
+                _buildPieceKey('N', 'WN'),
+                _buildPieceKey('P', 'WP'),
+                _buildPieceKey('trash', 'DEL'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildPieceKey('k', 'BK'),
+                _buildPieceKey('q', 'BQ'),
+                _buildPieceKey('r', 'BR'),
+                _buildPieceKey('b', 'BB'),
+                _buildPieceKey('n', 'BN'),
+                _buildPieceKey('p', 'BP'),
+                const SizedBox(width: 44), // Alignment spacer
+              ],
+            ),
+          ],
+        ),
+        ),
       ),
     );
   }
