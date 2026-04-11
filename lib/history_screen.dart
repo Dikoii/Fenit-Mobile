@@ -82,6 +82,81 @@ class _HistoryScreenState extends State<HistoryScreen> {
     ).then((_) => _loadHistory()); // Refresh history on return
   }
 
+  void _showScanContextMenu(Scan scan) {
+    HapticFeedback.heavyImpact();
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoActionSheet(
+        title: Text(scan.title),
+        message: const Text('Manage your saved analysis'),
+        actions: <CupertinoActionSheetAction>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              _renameScan(scan);
+            },
+            child: const Text('Rename'),
+          ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.pop(context);
+              _deleteScan(scan);
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+  }
+
+  void _renameScan(Scan scan) {
+    String newTitle = scan.title;
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Rename Scan'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: CupertinoTextField(
+            autofocus: true,
+            controller: TextEditingController(text: scan.title),
+            style: const TextStyle(color: Colors.white),
+            onChanged: (value) => newTitle = value,
+          ),
+        ),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () async {
+              Navigator.pop(context);
+              if (newTitle.trim().isNotEmpty && newTitle != scan.title) {
+                await HistoryService.updateScan(scan.id, newTitle: newTitle.trim());
+                _loadHistory();
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteScan(Scan scan) async {
+    // If the timestamp string was used for the ID, we pass it down
+    await HistoryService.deleteScan(scan.id);
+    _loadHistory();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -178,6 +253,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
           return GestureDetector(
             onTap: () => _openAnalysis(scan.fen, scan.id, titleStr),
+            onLongPress: () => _showScanContextMenu(scan),
             child: Container(
               decoration: BoxDecoration(
                 color: AppTheme.surface,
