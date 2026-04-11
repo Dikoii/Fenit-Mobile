@@ -454,6 +454,34 @@ class _AnalysisPageState extends State<AnalysisPage> {
     );
   }
 
+  void _resetBoard() {
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Reset Board'),
+        content: const Text('Revert to the standard starting position? This will overwrite your current board.'),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () {
+              Navigator.pop(context);
+              HapticFeedback.mediumImpact();
+              setState(() {
+                _fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+                _isSaved = false;
+              });
+            },
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ─── UI ────────────────────────────────────────────────────────────
 
   @override
@@ -535,8 +563,21 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minSize: 32,
+                        onPressed: _resetBoard,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(CupertinoIcons.refresh_thick, size: 16, color: AppTheme.accent),
+                            const SizedBox(width: 4),
+                            Text('Default Start', style: TextStyle(fontSize: 14, color: AppTheme.accent.withValues(alpha: 0.9))),
+                          ],
+                        ),
+                      ),
                       CupertinoButton(
                         padding: EdgeInsets.zero,
                         minSize: 32,
