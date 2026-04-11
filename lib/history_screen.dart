@@ -24,6 +24,9 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   List<Scan> _savedScans = [];
   bool _isLoading = true;
+  bool _isGridView = true;
+  bool _isSelectionMode = false;
+  Set<String> _selectedScanIds = {};
 
   @override
   void initState() {
@@ -82,6 +85,112 @@ class _HistoryScreenState extends State<HistoryScreen> {
     ).then((_) => _loadHistory()); // Refresh history on return
   }
 
+  void _showScanContextMenu(Scan scan) {
+    HapticFeedback.heavyImpact();
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoActionSheet(
+        title: Text(scan.title),
+        message: const Text('Manage your saved analysis'),
+        actions: <CupertinoActionSheetAction>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.pop(context);
+              _renameScan(scan);
+            },
+            child: const Text('Rename'),
+          ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.pop(context);
+              _deleteScan(scan);
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+  }
+
+  void _renameScan(Scan scan) {
+    String newTitle = scan.title;
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Rename Scan'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: CupertinoTextField(
+            autofocus: true,
+            controller: TextEditingController(text: scan.title),
+            style: const TextStyle(color: Colors.white),
+            onChanged: (value) => newTitle = value,
+          ),
+        ),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () async {
+              Navigator.pop(context);
+              if (newTitle.trim().isNotEmpty && newTitle != scan.title) {
+                await HistoryService.updateScan(scan.id, newTitle: newTitle.trim());
+                _loadHistory();
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteScan(Scan scan) async {
+    // If the timestamp string was used for the ID, we pass it down
+    await HistoryService.deleteScan(scan.id);
+    _loadHistory();
+  }
+
+  Future<void> _deleteSelectedScans() async {
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Delete Scans'),
+        content: Text('Are you sure you want to delete ${_selectedScanIds.length} scan(s)?'),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () async {
+              Navigator.pop(context);
+              for (final id in _selectedScanIds) {
+                await HistoryService.deleteScan(id);
+              }
+              setState(() {
+                _isSelectionMode = false;
+                _selectedScanIds.clear();
+              });
+              _loadHistory();
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -94,23 +203,59 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 largeTitle: const Text('Fenit', style: TextStyle(color: Colors.white)),
                 backgroundColor: Colors.black,
                 border: null,
-                trailing: CupertinoButton(
+                leading: _savedScans.isEmpty ? null : CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AnalysisPage(
-                          imagePath: '',
-                          cameras: widget.cameras,
-                          isBlankBoard: true,
-                        ),
-                      ),
-                    ).then((_) => _loadHistory());
+                    setState(() {
+                      _isSelectionMode = !_isSelectionMode;
+                      _selectedScanIds.clear();
+                    });
                   },
-                  child: const Icon(CupertinoIcons.add, color: Color(0xFF0A84FF), size: 28),
+                  child: Text(_isSelectionMode ? 'Cancel' : 'Select', style: const TextStyle(color: Color(0xFF0A84FF))),
                 ),
+                trailing: _isSelectionMode
+                    ? CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: _selectedScanIds.isEmpty ? null : _deleteSelectedScans,
+                        child: Text('Delete', style: TextStyle(color: _selectedScanIds.isEmpty ? Colors.grey : AppTheme.error)),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              setState(() {
+                                _isGridView = !_isGridView;
+                              });
+                            },
+                            child: Icon(
+                              _isGridView ? CupertinoIcons.list_bullet : CupertinoIcons.square_grid_2x2,
+                              color: const Color(0xFF0A84FF),
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => AnalysisPage(
+                                    imagePath: '',
+                                    cameras: widget.cameras,
+                                    isBlankBoard: true,
+                                  ),
+                                ),
+                              ).then((_) => _loadHistory());
+                            },
+                            child: const Icon(CupertinoIcons.add, color: Color(0xFF0A84FF), size: 28),
+                          ),
+                        ],
+                      ),
               ),
               if (_isLoading)
                 const SliverFillRemaining(
@@ -121,7 +266,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
                   sliver: _savedScans.isEmpty 
                       ? _buildEmptyState() 
-                      : _buildHistoryGrid(),
+                      : (_isGridView ? _buildHistoryGrid() : _buildHistoryList()),
                 ),
             ],
           ),
@@ -177,45 +322,83 @@ class _HistoryScreenState extends State<HistoryScreen> {
           final titleStr = scan.title;
 
           return GestureDetector(
-            onTap: () => _openAnalysis(scan.fen, scan.id, titleStr),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppTheme.surface,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1.0,
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: (scan.imagePath != null && 
-                                scan.imagePath!.isNotEmpty && 
-                                File(scan.imagePath!).existsSync())
-                            ? Image.file(
-                                File(scan.imagePath!),
-                                fit: BoxFit.contain,
-                              )
-                            : MiniBoardThumbnail(fen: scan.fen), 
+            onTap: () {
+              if (_isSelectionMode) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  if (_selectedScanIds.contains(scan.id)) {
+                    _selectedScanIds.remove(scan.id);
+                  } else {
+                    _selectedScanIds.add(scan.id);
+                  }
+                });
+              } else {
+                _openAnalysis(scan.fen, scan.id, titleStr);
+              }
+            },
+            onLongPress: _isSelectionMode ? null : () => _showScanContextMenu(scan),
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 1.0,
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: (scan.imagePath != null && 
+                                    scan.imagePath!.isNotEmpty && 
+                                    File(scan.imagePath!).existsSync())
+                                ? Image.file(
+                                    File(scan.imagePath!),
+                                    fit: BoxFit.contain,
+                                  )
+                                : MiniBoardThumbnail(fen: scan.fen), 
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(titleStr, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 4),
+                            Text('$dateStr • $timeStr', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isSelectionMode)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black45,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        _selectedScanIds.contains(scan.id)
+                            ? CupertinoIcons.checkmark_circle_fill
+                            : CupertinoIcons.circle,
+                        color: _selectedScanIds.contains(scan.id)
+                            ? const Color(0xFF0A84FF)
+                            : Colors.white,
+                        size: 24,
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(titleStr, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text('$dateStr • $timeStr', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           );
         },
@@ -237,6 +420,94 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Text("Tap the button below to analyze your first position.", style: TextStyle(color: Colors.white.withValues(alpha: 0.5))),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryList() {
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final scan = _savedScans[index];
+          final dt = scan.timestamp;
+          final dateStr = '${dt.month}/${dt.day}/${dt.year}';
+          final timeStr = '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+
+          final titleStr = scan.title;
+
+          return GestureDetector(
+            onTap: () {
+              if (_isSelectionMode) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  if (_selectedScanIds.contains(scan.id)) {
+                    _selectedScanIds.remove(scan.id);
+                  } else {
+                    _selectedScanIds.add(scan.id);
+                  }
+                });
+              } else {
+                _openAnalysis(scan.fen, scan.id, titleStr);
+              }
+            },
+            onLongPress: _isSelectionMode ? null : () => _showScanContextMenu(scan),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.surface,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  if (_isSelectionMode)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Icon(
+                        _selectedScanIds.contains(scan.id)
+                            ? CupertinoIcons.checkmark_circle_fill
+                            : CupertinoIcons.circle,
+                        color: _selectedScanIds.contains(scan.id)
+                            ? const Color(0xFF0A84FF)
+                            : Colors.white.withValues(alpha: 0.5),
+                        size: 24,
+                      ),
+                    ),
+                  SizedBox(
+                    width: 70,
+                    height: 70,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: (scan.imagePath != null && 
+                              scan.imagePath!.isNotEmpty && 
+                              File(scan.imagePath!).existsSync())
+                          ? Image.file(
+                              File(scan.imagePath!),
+                              fit: BoxFit.cover,
+                            )
+                          : MiniBoardThumbnail(fen: scan.fen), 
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(titleStr, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text('$dateStr • $timeStr', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13)),
+                        const SizedBox(height: 4),
+                        Text(scan.fen.split(' ')[0], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.3), fontSize: 11, fontFamily: 'monospace')),
+                      ],
+                    ),
+                  ),
+                  Icon(CupertinoIcons.chevron_forward, color: Colors.white.withValues(alpha: 0.2), size: 18),
+                ],
+              ),
+            ),
+          );
+        },
+        childCount: _savedScans.length,
       ),
     );
   }
