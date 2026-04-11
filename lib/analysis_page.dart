@@ -454,6 +454,34 @@ class _AnalysisPageState extends State<AnalysisPage> {
     );
   }
 
+  void _resetBoard() {
+    showCupertinoDialog<void>(
+      context: context,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Reset Board'),
+        content: const Text('Revert to the standard starting position? This will overwrite your current board.'),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () {
+              Navigator.pop(context);
+              HapticFeedback.mediumImpact();
+              setState(() {
+                _fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+                _isSaved = false;
+              });
+            },
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ─── UI ────────────────────────────────────────────────────────────
 
   @override
@@ -535,8 +563,21 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minSize: 32,
+                        onPressed: _resetBoard,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(CupertinoIcons.refresh_thick, size: 16, color: AppTheme.accent),
+                            const SizedBox(width: 4),
+                            Text('Default Start', style: TextStyle(fontSize: 14, color: AppTheme.accent.withValues(alpha: 0.9))),
+                          ],
+                        ),
+                      ),
                       CupertinoButton(
                         padding: EdgeInsets.zero,
                         minSize: 32,
@@ -577,6 +618,9 @@ class _AnalysisPageState extends State<AnalysisPage> {
   }
 
   Widget _buildBottomPanel() {
+    final board = ChessBoardLogic.parseFenPosition(_fen);
+    final warnings = ChessBoardLogic.getValidationWarnings(board);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: const BoxDecoration(
@@ -615,6 +659,46 @@ class _AnalysisPageState extends State<AnalysisPage> {
                         color: AppTheme.error.withValues(alpha: 0.9),
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            
+          if (warnings.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        CupertinoIcons.exclamationmark_triangle,
+                        color: AppTheme.error,
+                        size: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        warnings.join('\n'),
+                        style: TextStyle(
+                          color: AppTheme.error.withValues(alpha: 0.9),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],

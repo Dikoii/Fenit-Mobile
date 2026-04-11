@@ -61,4 +61,33 @@ class ChessBoardLogic {
     final rows = parts[0].split('/');
     return rows.length == 8;
   }
+
+  /// Evaluates board state and returns a list of human-readable warnings
+  static List<String> getValidationWarnings(List<List<String>> board) {
+    int whiteKings = 0;
+    int blackKings = 0;
+    bool pawnOnFirstOrEighth = false;
+
+    for (int r = 0; r < 8; r++) {
+      for (int c = 0; c < 8; c++) {
+        final p = board[r][c];
+        if (p == 'K') whiteKings++;
+        if (p == 'k') blackKings++;
+        if ((r == 0 || r == 7) && (p == 'P' || p == 'p')) {
+          pawnOnFirstOrEighth = true;
+        }
+      }
+    }
+
+    List<String> warnings = [];
+    if (whiteKings == 0) warnings.add('Missing White King');
+    else if (whiteKings > 1) warnings.add('Too many White Kings ($whiteKings)');
+
+    if (blackKings == 0) warnings.add('Missing Black King');
+    else if (blackKings > 1) warnings.add('Too many Black Kings ($blackKings)');
+
+    if (pawnOnFirstOrEighth) warnings.add('Pawns cannot be on the 1st or 8th rank');
+
+    return warnings;
+  }
 }
