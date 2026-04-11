@@ -65,10 +65,42 @@ class BoardGridWidget extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final r = index ~/ 8;
                         final c = index % 8;
-                        return Container(
-                          color: (r + c) % 2 == 0 
-                              ? AppTheme.boardLight 
-                              : AppTheme.boardDark,
+                        final isLightSquare = (r + c) % 2 == 0;
+                        final bgColor = isLightSquare ? AppTheme.boardLight : AppTheme.boardDark;
+                        final textColor = isLightSquare ? AppTheme.boardDark : AppTheme.boardLight;
+
+                        return Stack(
+                          children: [
+                            Container(color: bgColor),
+                            // Draw rank (1-8) on the first column
+                            if (c == 0)
+                              Positioned(
+                                top: 2,
+                                left: 4,
+                                child: Text(
+                                  '${8 - r}',
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            // Draw file (A-H) on the last row
+                            if (r == 7)
+                              Positioned(
+                                bottom: 1,
+                                right: 4,
+                                child: Text(
+                                  String.fromCharCode(97 + c), // 'a' to 'h'
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
                         );
                       },
                     ),
