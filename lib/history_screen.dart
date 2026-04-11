@@ -24,6 +24,7 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   List<Scan> _savedScans = [];
   bool _isLoading = true;
+  bool _isGridView = true;
 
   @override
   void initState() {
@@ -169,22 +170,42 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 largeTitle: const Text('Fenit', style: TextStyle(color: Colors.white)),
                 backgroundColor: Colors.black,
                 border: null,
-                trailing: CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AnalysisPage(
-                          imagePath: '',
-                          cameras: widget.cameras,
-                          isBlankBoard: true,
-                        ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        setState(() {
+                          _isGridView = !_isGridView;
+                        });
+                      },
+                      child: Icon(
+                        _isGridView ? CupertinoIcons.list_bullet : CupertinoIcons.square_grid_2x2,
+                        color: const Color(0xFF0A84FF),
+                        size: 24,
                       ),
-                    ).then((_) => _loadHistory());
-                  },
-                  child: const Icon(CupertinoIcons.add, color: Color(0xFF0A84FF), size: 28),
+                    ),
+                    const SizedBox(width: 8),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AnalysisPage(
+                              imagePath: '',
+                              cameras: widget.cameras,
+                              isBlankBoard: true,
+                            ),
+                          ),
+                        ).then((_) => _loadHistory());
+                      },
+                      child: const Icon(CupertinoIcons.add, color: Color(0xFF0A84FF), size: 28),
+                    ),
+                  ],
                 ),
               ),
               if (_isLoading)
@@ -196,7 +217,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
                   sliver: _savedScans.isEmpty 
                       ? _buildEmptyState() 
-                      : _buildHistoryGrid(),
+                      : (_isGridView ? _buildHistoryGrid() : _buildHistoryList()),
                 ),
             ],
           ),
@@ -313,6 +334,68 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Text("Tap the button below to analyze your first position.", style: TextStyle(color: Colors.white.withValues(alpha: 0.5))),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHistoryList() {
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final scan = _savedScans[index];
+          final dt = scan.timestamp;
+          final dateStr = '${dt.month}/${dt.day}/${dt.year}';
+          final timeStr = '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+
+          final titleStr = scan.title;
+
+          return GestureDetector(
+            onTap: () => _openAnalysis(scan.fen, scan.id, titleStr),
+            onLongPress: () => _showScanContextMenu(scan),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.surface,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 70,
+                    height: 70,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: (scan.imagePath != null && 
+                              scan.imagePath!.isNotEmpty && 
+                              File(scan.imagePath!).existsSync())
+                          ? Image.file(
+                              File(scan.imagePath!),
+                              fit: BoxFit.cover,
+                            )
+                          : MiniBoardThumbnail(fen: scan.fen), 
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(titleStr, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text('$dateStr • $timeStr', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13)),
+                        const SizedBox(height: 4),
+                        Text(scan.fen.split(' ')[0], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.3), fontSize: 11, fontFamily: 'monospace')),
+                      ],
+                    ),
+                  ),
+                  Icon(CupertinoIcons.chevron_forward, color: Colors.white.withValues(alpha: 0.2), size: 18),
+                ],
+              ),
+            ),
+          );
+        },
+        childCount: _savedScans.length,
       ),
     );
   }
