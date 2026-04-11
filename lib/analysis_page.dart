@@ -618,6 +618,9 @@ class _AnalysisPageState extends State<AnalysisPage> {
   }
 
   Widget _buildBottomPanel() {
+    final board = ChessBoardLogic.parseFenPosition(_fen);
+    final warnings = ChessBoardLogic.getValidationWarnings(board);
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: const BoxDecoration(
@@ -656,6 +659,46 @@ class _AnalysisPageState extends State<AnalysisPage> {
                         color: AppTheme.error.withValues(alpha: 0.9),
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            
+          if (warnings.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        CupertinoIcons.exclamationmark_triangle,
+                        color: AppTheme.error,
+                        size: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        warnings.join('\n'),
+                        style: TextStyle(
+                          color: AppTheme.error.withValues(alpha: 0.9),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
