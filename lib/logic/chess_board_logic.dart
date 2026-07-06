@@ -80,11 +80,17 @@ class ChessBoardLogic {
     }
 
     List<String> warnings = [];
-    if (whiteKings == 0) warnings.add('Missing White King');
-    else if (whiteKings > 1) warnings.add('Too many White Kings ($whiteKings)');
+    if (whiteKings == 0) {
+      warnings.add('Missing White King');
+    } else if (whiteKings > 1) {
+      warnings.add('Too many White Kings ($whiteKings)');
+    }
 
-    if (blackKings == 0) warnings.add('Missing Black King');
-    else if (blackKings > 1) warnings.add('Too many Black Kings ($blackKings)');
+    if (blackKings == 0) {
+      warnings.add('Missing Black King');
+    } else if (blackKings > 1) {
+      warnings.add('Too many Black Kings ($blackKings)');
+    }
 
     if (pawnOnFirstOrEighth) warnings.add('Pawns cannot be on the 1st or 8th rank');
 

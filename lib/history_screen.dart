@@ -26,7 +26,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _isLoading = true;
   bool _isGridView = true;
   bool _isSelectionMode = false;
-  Set<String> _selectedScanIds = {};
+  final Set<String> _selectedScanIds = {};
 
   @override
   void initState() {
