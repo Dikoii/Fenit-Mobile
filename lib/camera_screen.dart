@@ -113,9 +113,8 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   Widget _buildInstructionOverlay() {
-    return Positioned.fill(
-      child: GestureDetector(
-        onTap: () {}, 
+    return GestureDetector(
+        onTap: () {},
         child: ClipRect(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
@@ -233,9 +232,8 @@ class _CameraScreenState extends State<CameraScreen> {
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -497,11 +495,13 @@ class _CameraScreenState extends State<CameraScreen> {
               ),
             ),
           ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: _showInstructions 
-                ? _buildInstructionOverlay() 
-                : const SizedBox.shrink(),
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: _showInstructions
+                  ? _buildInstructionOverlay()
+                  : const SizedBox.shrink(),
+            ),
           ),
         ],
       ),

@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:camera/camera.dart';
-import 'api_service.dart';
+import 'local_inference/local_analysis_service.dart';
 import 'history_service.dart';
 import 'widgets/editable_title.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -116,11 +116,11 @@ class _AnalysisPageState extends State<AnalysisPage> {
     }
   }
 
-  // ─── BACKEND LOGIC (unchanged) ─────────────────────────────────────
+  // ─── ON-DEVICE ANALYSIS ─────────────────────────────────────────────
 
   Future<void> _analyzeImage() async {
     try {
-      final result = await ApiService.uploadAndAnalyze(File(widget.imagePath));
+      final result = await LocalAnalysisService.uploadAndAnalyze(File(widget.imagePath));
       if (mounted) {
         setState(() {
           _fen = result['fen'] ?? _fen;

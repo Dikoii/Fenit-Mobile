@@ -44,9 +44,4 @@ class AppConstants {
   static const String defaultFen =
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   static const String emptyFen = '8/8/8/8/8/8/8/8 w - - 0 1';
-
-  /// The base URL for the chess recognition backend.
-  /// For local testing: 'http://localhost:8000/predict/'
-  /// For physical device: E.g., http://192.168.1.5:8000/predict/
-  static const String apiBaseUrl = 'http://localhost:8000/predict/';
 }
